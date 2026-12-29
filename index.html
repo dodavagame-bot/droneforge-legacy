@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DroneForge Legacy — Drone Parts Builder</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:Arial,Helvetica,sans-serif;background:#0a0a0a;color:#fff;line-height:1.5}
+  header{border-bottom:3px solid #e10600;padding:28px 20px;text-align:center;background:#111}
+  header .tag{color:#e10600;letter-spacing:4px;font-size:12px;font-weight:bold;text-transform:uppercase}
+  header h1{font-size:clamp(30px,6vw,52px);text-transform:uppercase}
+  header p{color:#bbb;max-width:660px;margin:8px auto 0}
+  main{max-width:980px;margin:0 auto;padding:24px 16px 40px}
+  .panel{background:#161616;border:1px solid #2c2c2c;border-top:3px solid #e10600;padding:20px;margin-bottom:20px}
+  .panel h2{font-size:15px;letter-spacing:3px;text-transform:uppercase;margin-bottom:14px}
+  .panel h2 span{color:#e10600}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px}
+  label{display:block;font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#999;margin-bottom:6px}
+  select{font:inherit;background:#0f0f0f;color:#fff;border:1px solid #3a3a3a;padding:12px;width:100%}
+  .hint{color:#888;font-size:13px;margin-top:6px}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
+  .stat{background:#0f0f0f;border:1px solid #2c2c2c;padding:14px;text-align:center}
+  .stat b{display:block;font-size:28px}
+  .stat b.red{color:#e10600}
+  .stat span{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#999}
+  #warnings{list-style:none}
+  #warnings li{border-left:4px solid #e10600;background:#1d1010;padding:12px 14px;margin-bottom:10px;color:#f2d7d7}
+  #warnings li.ok{border-left-color:#fff;background:#141414;color:#ddd}
+  table{width:100%;border-collapse:collapse}
+  th,td{padding:10px 8px;text-align:right;border-bottom:1px solid #2c2c2c}
+  th{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#999}
+  th:first-child,td:first-child{text-align:left}
+  tr.total td{font-weight:bold;border-top:2px solid #e10600}
+  .note{color:#bbb;font-size:14px;margin-top:12px}
+  footer{border-top:1px solid #2c2c2c;padding:22px;text-align:center;color:#888;font-size:13px}
+  footer b{color:#fff;letter-spacing:2px}
+</style>
+</head>
+<body>
+<header>
+  <div class="tag">DroneForge Legacy</div>
+  <h1>Build Your Drone</h1>
+  <p>Pick a frame, motors, battery and propellers. See the price, the weight and the flight time before you spend one dollar.</p>
+</header>
+<main>
+  <section class="panel">
+    <h2>Parts <span>/</span> Choose</h2>
+    <div class="grid">
+      <div>
+        <label for="frame">Frame</label>
+        <select id="frame"></select>
+        <p class="hint" id="frameHint"></p>
+      </div>
+      <div>
+        <label for="motor">Motors (set of 4)</label>
+        <select id="motor"></select>
+        <p class="hint" id="motorHint"></p>
+      </div>
+      <div>
+        <label for="battery">Battery</label>
+        <select id="battery"></select>
+        <p class="hint" id="batteryHint"></p>
+      </div>
+      <div>
+        <label for="prop">Propellers (set of 4)</label>
+        <select id="prop"></select>
+        <p class="hint" id="propHint"></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Result <span>/</span> Numbers</h2>
+    <div class="stats">
+      <div class="stat"><b id="price" class="red">$0</b><span>Total price</span></div>
+      <div class="stat"><b id="weight">0 g</b><span>Total weight</span></div>
+      <div class="stat"><b id="flight">0 min</b><span>Flight time est.</span></div>
+      <div class="stat"><b id="thrust">0</b><span>Thrust / weight</span></div>
+      <div class="stat"><b id="power">0 W</b><span>Hover power</span></div>
+    </div>
+    <p class="note">Flight time is an estimate for calm hovering, using 80% of the battery. Real flying, wind and fast moves use more power.</p>
+  </section>
+
+  <section class="panel">
+    <h2>Check <span>/</span> Warnings</h2>
+    <ul id="warnings"></ul>
+  </section>
+
+  <section class="panel">
+    <h2>Parts <span>/</span> List</h2>
+    <table>
+      <thead><tr><th>Part</th><th>Weight</th><th>Price</th></tr></thead>
+      <tbody id="partsBody"></tbody>
+    </table>
+    <p class="note">A fixed 85 g / $65 line covers the flight controller, camera, receiver and wires — every build needs them.</p>
+  </section>
+</main>
+<footer><b>DRONEFORGE LEGACY</b> — Plain HTML, CSS and JavaScript. Planning tool only, nothing for sale here.</footer>
+<script>
+"use strict";
+var FRAMES = [
+  { name: "3-inch Toothpick frame", price: 24, weight: 42, maxPropIn: 3.1, hint: "Light and quiet. Small props only." },
+  { name: "5-inch Freestyle frame", price: 46, weight: 118, maxPropIn: 5.2, hint: "The classic size. Strong and easy to repair." },
+  { name: "7-inch Long-range frame", price: 68, weight: 165, maxPropIn: 7.2, hint: "Big props, long flights, more wind push." }
+];
+var MOTORS = [
+  { name: "1404 3800KV motors", price: 48, weight: 36, kv: 3800, maxCells: 4, thrustG: 420, hint: "For 3-inch builds. 3S–4S battery." },
+  { name: "2207 1960KV motors", price: 76, weight: 132, kv: 1960, maxCells: 6, thrustG: 1450, hint: "For 5-inch builds. 4S–6S battery." },
+  { name: "2806.5 1300KV motors", price: 92, weight: 176, kv: 1300, maxCells: 6, thrustG: 2100, hint: "For 7-inch builds. 6S battery." }
+];
+var BATTERIES = [
+  { name: "3S 850 mAh LiPo", price: 18, weight: 72, cells: 3, mah: 850, hint: "Small and light." },
+  { name: "4S 1300 mAh LiPo", price: 26, weight: 148, cells: 4, mah: 1300, hint: "Good balance for 5-inch." },
+  { name: "6S 1300 mAh LiPo", price: 34, weight: 205, cells: 6, mah: 1300, hint: "Strong power for 5–7 inch." },
+  { name: "6S 3000 mAh Li-ion", price: 44, weight: 292, cells: 6, mah: 3000, hint: "Heavy, but flies a long time." }
+];
+var PROPS = [
+  { name: "3-inch tri-blade props", price: 6, weight: 8, sizeIn: 3.0, efficiency: 0.92, hint: "Fits toothpick frames." },
+  { name: "5-inch tri-blade props", price: 9, weight: 16, sizeIn: 5.0, efficiency: 1.0, hint: "The standard freestyle prop." },
+  { name: "7-inch bi-blade props", price: 12, weight: 24, sizeIn: 7.0, efficiency: 1.12, hint: "Efficient. Needs a big frame." }
+];
+var ELECTRONICS = { name: "Flight controller, camera, receiver, wires", price: 65, weight: 85 };
+
+var els = {
+  frame: document.getElementById("frame"),
+  motor: document.getElementById("motor"),
+  battery: document.getElementById("battery"),
+  prop: document.getElementById("prop"),
+  frameHint: document.getElementById("frameHint"),
+  motorHint: document.getElementById("motorHint"),
+  batteryHint: document.getElementById("batteryHint"),
+  propHint: document.getElementById("propHint"),
+  price: document.getElementById("price"),
+  weight: document.getElementById("weight"),
+  flight: document.getElementById("flight"),
+  thrust: document.getElementById("thrust"),
+  power: document.getElementById("power"),
+  warnings: document.getElementById("warnings"),
+  partsBody: document.getElementById("partsBody")
+};
+
+function fillSelect(select, items, selectedIndex) {
+  items.forEach(function (item, i) {
+    var opt = document.createElement("option");
+    opt.value = String(i);
+    opt.textContent = item.name + " — $" + item.price;
+    if (i === selectedIndex) { opt.selected = true; }
+    select.appendChild(opt);
+  });
+}
+fillSelect(els.frame, FRAMES, 1);
+fillSelect(els.motor, MOTORS, 1);
+fillSelect(els.battery, BATTERIES, 2);
+fillSelect(els.prop, PROPS, 1);
+
+function render() {
+  var frame = FRAMES[Number(els.frame.value)];
+  var motor = MOTORS[Number(els.motor.value)];
+  var battery = BATTERIES[Number(els.battery.value)];
+  var prop = PROPS[Number(els.prop.value)];
+
+  els.frameHint.textContent = frame.hint;
+  els.motorHint.textContent = motor.hint;
+  els.batteryHint.textContent = battery.hint;
+  els.propHint.textContent = prop.hint;
+
+  var parts = [frame, motor, battery, prop, ELECTRONICS];
+  var totalPrice = parts.reduce(function (sum, p) { return sum + p.price; }, 0);
+  var totalWeight = parts.reduce(function (sum, p) { return sum + p.weight; }, 0);
+
+  // Thrust: 4 motors, scaled by battery voltage vs the motor's max cells.
+  var voltageScale = Math.min(1, battery.cells / motor.maxCells);
+  var totalThrustG = motor.thrustG * 4 * voltageScale * prop.efficiency;
+  var thrustRatio = totalThrustG / totalWeight;
+
+  // Hover power estimate: about 0.11 W per gram, adjusted by prop efficiency.
+  var hoverWatts = totalWeight * 0.11 / prop.efficiency;
+  var batteryWh = battery.cells * 3.7 * battery.mah / 1000;
+  var flightMinutes = (batteryWh * 0.8) / hoverWatts * 60;
+
+  els.price.textContent = "$" + totalPrice;
+  els.weight.textContent = totalWeight + " g";
+  els.flight.textContent = flightMinutes.toFixed(1) + " min";
+  els.thrust.textContent = thrustRatio.toFixed(1) + " : 1";
+  els.power.textContent = Math.round(hoverWatts) + " W";
+
+  var warnings = [];
+  if (prop.sizeIn > frame.maxPropIn) {
+    warnings.push("Propellers are too big for this frame. They will hit each other. Pick a bigger frame or smaller props.");
+  }
+  if (battery.cells > motor.maxCells) {
+    warnings.push("Battery voltage is too high for these motors (" + battery.cells + "S into a " + motor.maxCells + "S motor). This can burn the motors.");
+  }
+  if (thrustRatio < 2) {
+    warnings.push("Thrust is weak: only " + thrustRatio.toFixed(1) + " times the weight. The drone will feel slow and may not climb well. Aim for 3:1 or more.");
+  }
+  if (totalWeight > 900) {
+    warnings.push("This build is heavy (" + totalWeight + " g). Check your local drone rules before you fly — heavy drones often need registration.");
+  }
+  if (flightMinutes < 3) {
+    warnings.push("Flight time is very short. A bigger battery or lighter parts will help.");
+  }
+  if (warnings.length === 0) {
+    warnings.push("Good match. Parts fit together, thrust is strong, and flight time looks healthy.");
+  }
+  els.warnings.innerHTML = "";
+  warnings.forEach(function (text, i) {
+    var li = document.createElement("li");
+    li.textContent = text;
+    if (warnings.length === 1 && i === 0 && text.indexOf("Good match") === 0) { li.className = "ok"; }
+    els.warnings.appendChild(li);
+  });
+
+  els.partsBody.innerHTML = "";
+  parts.forEach(function (p) {
+    var row = document.createElement("tr");
+    row.innerHTML = "<td>" + p.name + "</td><td>" + p.weight + " g</td><td>$" + p.price + "</td>";
+    els.partsBody.appendChild(row);
+  });
+  var totalRow = document.createElement("tr");
+  totalRow.className = "total";
+  totalRow.innerHTML = "<td>Total</td><td>" + totalWeight + " g</td><td>$" + totalPrice + "</td>";
+  els.partsBody.appendChild(totalRow);
+}
+
+[els.frame, els.motor, els.battery, els.prop].forEach(function (select) {
+  select.addEventListener("change", render);
+});
+render();
+</script>
+</body>
+</html>
